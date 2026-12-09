@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#08111f">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Bitcoin MVRV-Z Alert</title>
+<style>
+:root{color-scheme:dark;--bg:#08111f;--panel:#111e30;--muted:#9aabc2;--green:#35d07f;--line:#24354b}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#0a1828,#060b13);color:#f4f7fb;font:16px system-ui,-apple-system,Segoe UI,sans-serif;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom)}
+main{max-width:620px;margin:0 auto;padding:22px 0 36px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px}.brand{font-weight:800;letter-spacing:.04em}.pill{font-size:12px;padding:6px 10px;border-radius:99px;background:#183b2c;color:#80efb2}
+h1{font-size:26px;margin:18px 0 4px}.sub,.muted{color:var(--muted);font-size:13px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:20px 0}.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:15px;min-width:0}.label{color:var(--muted);font-size:12px}.value{font-size:23px;font-weight:750;margin-top:7px;overflow-wrap:anywhere}.small{font-size:12px;color:var(--muted);margin-top:5px}.section{margin-top:18px}.section h2{font-size:16px;margin:0 0 10px}.row{display:flex;align-items:center;justify-content:space-between;gap:12px}.switchrow{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:8px}.switch{width:48px;height:28px;appearance:none;background:#42516a;border-radius:20px;position:relative;cursor:pointer;flex:none}.switch:checked{background:#16884e}.switch:before{content:"";position:absolute;width:22px;height:22px;left:3px;top:3px;background:white;border-radius:50%;transition:.15s}.switch:checked:before{transform:translateX(20px)}
+button{border:0;border-radius:12px;padding:12px 14px;background:#1c8d58;color:white;font-weight:700;font-size:14px;cursor:pointer}button.secondary{background:#26364c;color:#e8eff8}button:disabled{opacity:.5}.status{border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:16px;background:#0d1928}.status.good{border-color:#238d59;background:#0d281e}.status strong{display:block;font-size:18px;margin-bottom:5px}.links a{color:#82baff}.foot{font-size:11px;color:var(--muted);line-height:1.5;margin-top:18px}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#d4a33d;margin-right:7px}
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><div class="brand">₿ BITCOIN MVRV-Z ALERT</div><span class="pill">GRATUITA · PWA</span></div>
+  <h1>Monitor de valoración</h1>
+  <div class="sub">Vigila la zona verde del MVRV-Z y el precio realizado de Bitcoin.</div>
+
+  <div class="grid">
+    <div class="card"><div class="label">MVRV Z-Score</div><div class="value" id="z">—</div><div class="small" id="zdate">Esperando lectura</div></div>
+    <div class="card"><div class="label">Precio BTC</div><div class="value" id="btc">—</div><div class="small">USD · último dato disponible</div></div>
+    <div class="card"><div class="label">Precio realizado</div><div class="value" id="rp">—</div><div class="small" id="rpdate">USD · último dato disponible</div></div>
+    <div class="card"><div class="label">Comparación de precio</div><div class="value" id="compare">—</div><div class="small" id="compareSub">BTC frente al precio realizado</div></div>
+  </div>
+
+  <div class="section">
+    <h2>Condiciones de la alarma</h2>
+    <div class="switchrow row"><div><b>Confirmar zona verde MVRV-Z</b><div class="small">Comprueba el color en el gráfico oficial y marca si está verde.</div></div><input class="switch" id="green" type="checkbox" aria-label="MVRV en zona verde"></div>
+    <div class="switchrow row"><div><b>Alarma activada</b><div class="small">La alerta requiere las dos condiciones simultáneas.</div></div><input class="switch" id="alarm" type="checkbox" checked aria-label="Activar alarma"></div>
+    <div class="row" style="margin-top:12px"><button id="refresh">Actualizar datos</button><button class="secondary" id="notify">Permitir notificaciones</button></div>
+  </div>
+
+  <div class="status" id="status"><strong>En espera</strong><span class="muted">Todavía no se han confirmado las dos condiciones.</span></div>
+  <div class="section links">
+    <h2>Gráficos de referencia</h2>
+    <p><a href="https://www.lookintobitcoin.com/charts/mvrv-zscore/" target="_blank" rel="noopener">Abrir MVRV-Z en Look Into Bitcoin ↗</a></p>
+    <p><a href="https://www.coinglass.com/es/pro/i/bitcoin-market-price-realized" target="_blank" rel="noopener">Abrir precio realizado en CoinGlass ↗</a></p>
+  </div>
+  <div class="foot">
+    Datos de referencia automáticos: Explore21 (CC BY 4.0), sujeto a disponibilidad del servicio. La confirmación de la zona verde es manual en esta primera versión; no se inventa un umbral numérico. Los datos son diarios y pueden tener retraso. La alarma del navegador funciona mientras la app está abierta; no garantiza avisos con la app cerrada. No es asesoramiento financiero.
+  </div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const fmt=n=>Number.isFinite(Number(n))?new Intl.NumberFormat('es-MX',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(Number(n)):'—';
+let lastCondition=false;
+function findValue(obj, keys){
+  if(!obj || typeof obj!=='object') return null;
+  for(const k of keys){ if(obj[k]!==undefined && obj[k]!==null && typeof obj[k]!=='object') return obj[k]; }
+  for(const v of Object.values(obj)){const got=findValue(v,keys);if(got!==null)return got;}
+  return null;
+}
+function latestRow(obj){
+  if(Array.isArray(obj)) return obj.length?obj[obj.length-1]:null;
+  if(!obj||typeof obj!=='object')return null;
+  if(Array.isArray(obj.data)) return latestRow(obj.data);
+  if(Array.isArray(obj.results)) return latestRow(obj.results);
+  if(Array.isArray(obj.values)) return latestRow(obj.values);
+  return obj;
+}
+async function get(url){
+  const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);return r.json();
+}
+async function refresh(){
+  $('refresh').disabled=true;$('refresh').textContent='Actualizando…';
+  try{
+    const [zj,rj]=await Promise.all([
+      get('https://data.explore21.com/v1/metrics/bitcoin-mvrv-z-score/latest'),
+      get('https://data.explore21.com/v1/metrics/bitcoin-realized-price/latest')
+    ]);
+    const zr=latestRow(zj), rr=latestRow(rj);
+    const z=findValue(zr,['mvrv_z_score','mvrv_zscore','mvrvZ','value']);
+    const btc=findValue(zr,['btc_close_usd','price_usd','btc_price','close']);
+    const rp=findValue(rr,['realized_price_usd','realized_price','value','price']);
+    if(z===null)throw new Error('No se reconoció el formato del dato MVRV-Z');
+    $('z').textContent=Number(z).toFixed(3);
+    $('btc').textContent=btc===null?'Consultar gráfico':fmt(btc);
+    $('rp').textContent=rp===null?'—':fmt(rp);
+    $('zdate').textContent='Dato diario · '+(findValue(zr,['date','timestamp'])||'fecha de fuente');
+    $('rpdate').textContent='Dato diario · '+(findValue(rr,['date','timestamp'])||'fecha de fuente');
+    if(btc!==null&&rp!==null){
+      const below=Number(btc)<Number(rp);
+      $('compare').textContent=below?'BTC por debajo':'BTC por encima';
+      $('compareSub').textContent=below?'Condición de precio cumplida':'Condición de precio no cumplida';
+      $('compare').style.color=below?'#35d07f':'#f2b65d';
+    }else{$('compare').textContent='No disponible';}
+    evaluate();
+  }catch(e){
+    $('status').className='status';
+    $('status').innerHTML='<strong>No se pudo actualizar</strong><span class="muted">'+e.message+'. Abre los gráficos de referencia y vuelve a intentar más tarde.</span>';
+  }finally{$('refresh').disabled=false;$('refresh').textContent='Actualizar datos';}
+}
+function evaluate(){
+  const priceBelow=$('compare').textContent==='BTC por debajo';
+  const both=$('green').checked&&priceBelow;
+  const active=$('alarm').checked;
+  const s=$('status');
+  if(both&&active){
+    s.className='status good';s.innerHTML='<strong>¡AMBAS CONDICIONES CUMPLIDAS!</strong><span>Zona verde confirmada y BTC por debajo del precio realizado.</span>';
+    if(!lastCondition && 'Notification' in window && Notification.permission==='granted')new Notification('Bitcoin MVRV-Z Alert',{body:'Se cumplen las dos condiciones de vigilancia.'});
+  }else{
+    s.className='status';
+    s.innerHTML='<strong>En espera</strong><span class="muted">'+(!active?'Alarma desactivada.':!$('green').checked?'Falta confirmar la zona verde del MVRV-Z.':!priceBelow?'BTC no está por debajo del precio realizado.':'Esperando condiciones.')+'</span>';
+  }
+  lastCondition=both&&active;
+}
+$('green').addEventListener('change',evaluate);$('alarm').addEventListener('change',evaluate);$('refresh').addEventListener('click',refresh);
+$('notify').addEventListener('click',async()=>{if(!('Notification'in window)){alert('Este navegador no admite notificaciones.');return;}const p=await Notification.requestPermission();alert(p==='granted'?'Notificaciones permitidas.':'No se concedió permiso.');});
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+refresh();
+</script>
+</body>
+</html>
